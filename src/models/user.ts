@@ -42,8 +42,13 @@ const User = sequelize.define(
     },
     avatar: {
       type: DataTypes.TEXT("long"),
-      allowNull: false,
-      defaultValue: false
+      allowNull: true,
+      defaultValue: null
+    },
+    baner: {
+      type: DataTypes.TEXT("long"),
+      allowNull: true,
+      defaultValue: null
     }
   },
   { paranoid: true },
