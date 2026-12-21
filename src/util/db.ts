@@ -8,6 +8,7 @@ const sequelize = new Sequelize({
   password: "",
   database: "meetly",
   dialect: "mysql",
+  logging: false
 });
 
 export const connectTodb = async () => {

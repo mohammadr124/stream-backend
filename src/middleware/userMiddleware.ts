@@ -1,5 +1,9 @@
 import type { NextFunction, Request, Response } from "express";
 import { verifyTokenFunc } from "../util/token.js";
+import { connectTodb } from "../util/db.js";
+import User from "../models/user.js";
+import { log } from "node:console";
+
 
 export const hasAccessToken = (
   req: Request,
@@ -48,15 +52,49 @@ export const hasAuthToken = (
   next();
 };
 
-export const islogin = (req: Request, res: Response, next: NextFunction) => {
-  const authToken = req.cookies.auth_token;
-  if (!authToken) {
-    return res.status(401).json({
+export const islogin = async (req: Request, res: Response, next: NextFunction) => {
+  await connectTodb();
+  try {
+    const authToken = req.cookies.auth_token;
+    if (!authToken) {
+      return res.status(401).json({
+        success: false,
+        title: "عدم دسترسی",
+        messages: "درخواست نامعتبر،ابتدا وارد حساب کاربری خود شوید",
+      });
+    }
+    const tokenInfo: any = verifyTokenFunc(authToken);
+
+    if (!authToken || !tokenInfo.email) {
+      return res.status(401).json({
+        success: false,
+        title: "عدم دسترسی",
+        messages: "درخواست نامعتبر،ابتدا وارد حساب کاربری خود شوید",
+      });
+    }
+
+    const user = await User.findOne({
+      where: { email: tokenInfo.email },
+    }) as any
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        title: "اطلاعات ارسال شده نامعتبر است",
+        messages: "کاربری با این مشخصات یافت نشد",
+      });
+    }
+
+    res.locals.userId = user.id
+    res.locals.name = user.name
+    res.locals.lastName = user.lastName
+    next();
+  } catch (err) {
+    log("err in is login middleware ==>", err);
+    return res.status(500).json({
       success: false,
-      title: "عدم دسترسی",
-      messages: "درخواست نامعتبر،ابتدا وارد حساب کاربری خود شوید",
+      title: "خطای سرور ",
+      messages: "سرور با مشکل روبه رو شده مدتی بعد تلاش نمایید",
     });
   }
-
-  next();
 };

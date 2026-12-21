@@ -7,6 +7,10 @@ import "dotenv/config"
 import cookieParser from "cookie-parser";
 import userRouter from "./router/user.js";
 import otpRouter from "./router/otp.js";
+import { createServer } from "http";
+import meetingRouter from "./router/meeting.js";
+import { initSocket } from "./socket/index.js";
+import { createNotifSocket } from "./socket/notif.js";
 
 const app = express();
 app.use(helmet())
@@ -19,10 +23,17 @@ app.use(cookieParser())
 app.use(morgan("dev"))
 
 
+const httpServer = createServer(app)
+export const io = initSocket(httpServer)
+
+createNotifSocket()
+
 app.use("/api/v1/user", userRouter)
 app.use("/api/v1/otp", otpRouter)
+app.use("/api/v1/meeting", meetingRouter)
+
 
 const port = process.env.port;
-app.listen(port ? port : 3000, () => {
+httpServer.listen(port ? port : 3000, () => {
   log(`server run in port ${port}`);
 });

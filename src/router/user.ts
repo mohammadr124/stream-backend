@@ -2,7 +2,7 @@ import { Router } from "express";
 import { body } from "express-validator";
 import { isValidBody } from "../util/func.js";
 import { hasAccessToken, hasAuthToken, islogin } from "../middleware/userMiddleware.js";
-import { changePassword, getMeFunc, loginFunc, logOutFunc, registerFunc } from "../controller/usrConrtller.js";
+import { changePassword, getMeFunc, getOneUser, loginFunc, logOutFunc, registerFunc } from "../controller/userConrtller.js";
 const userRouter = Router();
 
 userRouter.post(
@@ -75,5 +75,10 @@ userRouter.put(
   hasAccessToken,
   changePassword
 );
+
+userRouter.get("/get-one/:roomId",
+  islogin,
+  getOneUser
+)
 
 export default userRouter;

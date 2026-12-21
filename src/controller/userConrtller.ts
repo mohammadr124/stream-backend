@@ -164,6 +164,15 @@ export const getMeFunc = async (req: Request, res: Response) => {
       where: {
         email: info.email,
       },
+      attributes: [
+        "name",
+        "lastName",
+        "id",
+        "userRoomId",
+        "email",
+        "avatar",
+        "baner",
+      ],
     });
 
     if (!user) {
@@ -215,6 +224,51 @@ export const changePassword = async (req: Request, res: Response) => {
     });
   } catch (err) {
     log("err in update password api ==>", err);
+    return res.status(500).json({
+      success: false,
+      title: "خطای سرور ",
+      messages: "سرور با مشکل روبه رو شده مدتی بعد تلاش نمایید",
+    });
+  }
+};
+
+export const getOneUser = async (req: Request, res: Response) => {
+  await connectTodb();
+  try {
+    const roomId = req.params.roomId;
+
+    if (!roomId) {
+      return res.status(400).json({
+        success: false,
+        title: "اطلاعات ارسال شده معتبر نیست",
+        messages: "شناسه کاربر برای بافتن آن الزامی است",
+      });
+    }
+
+    if (!/^[a-z]{4}-[a-z]{4}-\d{4}$/.test(roomId.toString())) {
+      return res.status(400).json({
+        success: false,
+        title: "اطلاعات ارسال شده معتبر نیست",
+        messages: "شناسه کاربر ارسال شده معتبر نیست",
+      });
+    }
+
+    const user = await User.findOne({
+      where: { userRoomId: roomId },
+      attributes: ["name", "lastName", "id", "avatar", "email"],
+    });
+
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        title: "اطلاعات ارسال شده نامعتبر است",
+        messages: "کاربری با این شناسه یافت نشد",
+      });
+    }
+
+    return res.json(user);
+  } catch (err) {
+    log("err in get one user api ==>", err);
     return res.status(500).json({
       success: false,
       title: "خطای سرور ",
