@@ -6,6 +6,7 @@ import { connectTodb } from "../util/db.js";
 import User from "../models/user.js";
 import Notification from "../models/notification.js";
 import { Sequelize } from "sequelize";
+import { socketMiddleware } from "./index.js";
 
 type Notif =  { 
   id:number,
@@ -28,14 +29,9 @@ const getMynotif: (userId: number) => Promise< Notif[] |NotifError>= async (user
   await connectTodb();
   try {
     const notifs = await Notification.findAll({
-      where: Sequelize.where(
-        Sequelize.fn(
-          "JSON_CONTAINS",
-          Sequelize.col("members"),
-          JSON.stringify(userId),
-        ),
-        1,
-      ),
+      where: {
+        owner: userId
+      },
       order: [
         ["createdAt", "ASC"]
       ]
@@ -54,69 +50,23 @@ const getMynotif: (userId: number) => Promise< Notif[] |NotifError>= async (user
 }
 
 export const createNotifSocket = () => {
-  io.of("/notification").use(async (socket, next) => {
-    const cookies = socket.handshake.headers.cookie;
-    if (!cookies) {
-      return next(
-        new Error(
-          "عدم دسترسی، برای دسترسی شما بایستی وارد حساب کاربری خود شوید",
-        ),
-      );
-    }
 
-    const parsedCookie = parseCookie(cookies);
-    const authToken = parsedCookie.auth_token;
-
-    if (!authToken) {
-      return next(
-        new Error(
-          "عدم دسترسی، برای دسترسی شما بایستی وارد حساب کاربری خود شوید",
-        ),
-      );
-    }
-
-    const info: any = verifyTokenFunc(authToken);
-
-    if (!info || !info.email) {
-      return next(
-        new Error(
-          "عدم دسترسی، برای دسترسی شما بایستی وارد حساب کاربری خود شوید",
-        ),
-      );
-    }
-
-    await connectTodb();
-    try {
-      const user = (await User.findOne({
-        where: { email: info.email },
-      })) as any;
-
-      if (!user) {
-        return next(new Error("کاربری با این اطلاعات بافت نشد"));
-      }
-
-      socket.data.userId = user.id;
-      next();
-    } catch (err) {
-      log("error in notification web socket ===>", err);
-      return next(new Error("خطا در اتصال"));
-    }
-  });
+  io.of("/notification").use(socketMiddleware);
 
   io.of("/notification").on("connection", async (socket) => {
-    const { userId } = socket.data;
-    socket.join(`user:${userId}`);
+    const {userId} = socket.data
+    socket.join(`user:${userId}`)
 
-    const notifications = await getMynotif(userId);
+    const notifications = await getMynotif(userId)
 
-    if (Array.isArray(notifications)) {
-      socket.emit("get-notifs", notifications);
+    if(Array.isArray(notifications)) {
+      socket.emit("get-notifs", notifications)
     } else {
-      socket.emit("error-get-notifs", notifications);
+      socket.emit("error-get-notifs",notifications)
     }
 
-     socket.on("disconnect", () => {
-      log("user disconnescted => ", userId);
-    });
+    socket.on("disconnect" , () => {
+      log("user disconnescted => ",userId)
+    })
   });
 };

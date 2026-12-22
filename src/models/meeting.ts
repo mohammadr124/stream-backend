@@ -39,7 +39,7 @@ const Meeting = sequelize.define("meeting", {
     allowNull: false,
     defaultValue: []
   },
-  satus: {
+  status: {
     type: DataTypes.ENUM("pending", "started" , "ended"),
     allowNull: false,
     defaultValue: "pending"

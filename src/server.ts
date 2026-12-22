@@ -11,6 +11,7 @@ import { createServer } from "http";
 import meetingRouter from "./router/meeting.js";
 import { initSocket } from "./socket/index.js";
 import { createNotifSocket } from "./socket/notif.js";
+import { creatMeetingSocket } from "./socket/meeting.js";
 
 const app = express();
 app.use(helmet())
@@ -27,6 +28,8 @@ const httpServer = createServer(app)
 export const io = initSocket(httpServer)
 
 createNotifSocket()
+creatMeetingSocket()
+// await connectTodb()
 
 app.use("/api/v1/user", userRouter)
 app.use("/api/v1/otp", otpRouter)

@@ -2,8 +2,9 @@ import type { Request, Response } from "express";
 import { connectTodb } from "../util/db.js";
 import { log } from "node:console";
 import Meeting from "../models/meeting.js";
-import Notification from "../models/notification.js"
+import Notification from "../models/notification.js";
 import { io } from "../server.js";
+import { Sequelize } from "sequelize";
 
 export const createMeeting = async (req: Request, res: Response) => {
   await connectTodb();
@@ -30,7 +31,7 @@ export const createMeeting = async (req: Request, res: Response) => {
       });
     }
 
-    await Meeting.create({
+    const meeting = await Meeting.create({
       title,
       description,
       owner: userId,
@@ -39,11 +40,13 @@ export const createMeeting = async (req: Request, res: Response) => {
       members,
     });
 
+    await meeting.save()
+
     const ownerNotif = await Notification.create({
       title: "جلسه با موفقیت ایجاد شد",
       text: "جلسه شما با موفقیت ثبت شد و دعوت‌نامه برای اعضای انتخاب‌شده ارسال گردید",
       status: "success",
-      members: [userId],
+      owner: userId,
     });
 
     await ownerNotif.save();
@@ -51,6 +54,12 @@ export const createMeeting = async (req: Request, res: Response) => {
     io.of("/notification")
       .to(`user:${userId}`)
       .emit("receive-notif", ownerNotif);
+
+    log("members notifs =>", members)
+
+    members.forEach((member) => {
+      io.of("/meeting").to(`user:${member}`).emit("receive-meeting", meeting)
+    })
 
     members.splice(ownerIndex, 1);
 
@@ -67,27 +76,77 @@ export const createMeeting = async (req: Request, res: Response) => {
 
     const notifTitle = "یک دعوت تازه برای شما!";
 
-    const membersNotif = await Notification.create({
-      title: notifTitle,
-      text,
-      members: members,
-    });
-
-    await membersNotif.save();
-
-    members.forEach((member) => {
-      io.of("/notification")
-        .to(`user:${member}`)
-        .emit("receive-notif", membersNotif);
-    });
+    await Promise.all(
+      members.map(async (member) => {
+        const membersNotif = await Notification.create({
+          title: notifTitle,
+          text,
+          owner: member,
+        });
+        await membersNotif.save();
+        io.of("/notification")
+          .to(`user:${member}`)
+          .emit("receive-notif", membersNotif);
+      }),
+    );
 
     return res.status(201).json({
       success: true,
       title: "جلسه شما با موفقیت ثبت شد",
-      messages: ["دعوت‌نامه جلسه برای اعضای انتخاب‌شده ارسال شد."],
+      messages: ["دعوت‌ نامه جلسه برای اعضای انتخاب‌ شده ارسال شد."],
     });
   } catch (err) {
     log("err in crete meeting api ==>", err);
+    return res.status(500).json({
+      success: false,
+      title: "خطای سرور ",
+      messages: "سرور با مشکل روبه رو شده مدتی بعد تلاش نمایید",
+    });
+  }
+};
+
+export const getMyMeetingFunc = async (req: Request, res: Response) => {
+  await connectTodb();
+  try {
+    const { id } = req.query;
+    const { userId } = res.locals;
+
+    if (!id) {
+      return res.status(400).json({
+        success: false,
+        title: "شناسه نامعتبر",
+        messages: "ارسال شناسه الزامی است.",
+      });
+    }
+
+    if (isNaN(+id)) {
+      return res.status(400).json({
+        success: false,
+        title: "شناسه نامعتبر",
+        messages: "شناسه باید یک مقدار عددی معتبر باشد.",
+      });
+    }
+
+    const dataCount = 30;
+    const skip = (+id - 1) * dataCount;
+
+    const myMeetings = await Meeting.findAll({
+      where: Sequelize.where(
+        Sequelize.fn(
+          "JSON_CONTAINS",
+          Sequelize.col("members"),
+          JSON.stringify(userId),
+        ),
+        1,
+      ),
+      limit: dataCount,
+      offset: skip,
+      order: [["hour", "ASC"]],
+    });
+
+    res.json(myMeetings);
+  } catch (err) {
+    log("error in get my meeting ===>", err);
     return res.status(500).json({
       success: false,
       title: "خطای سرور ",

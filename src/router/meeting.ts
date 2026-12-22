@@ -2,7 +2,7 @@ import { Router } from "express";
 import { islogin } from "../middleware/userMiddleware.js";
 import { body } from "express-validator";
 import { isValidBody } from "../util/func.js";
-import { createMeeting } from "../controller/meetingCotroller.js";
+import { createMeeting, getMyMeetingFunc } from "../controller/meetingCotroller.js";
 
 const meetingRouter = Router();
 
@@ -36,5 +36,7 @@ meetingRouter.post(
   islogin,
   createMeeting,
 );
+
+meetingRouter.get("/get-my-meeting", islogin, getMyMeetingFunc);
 
 export default meetingRouter;

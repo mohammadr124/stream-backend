@@ -1,5 +1,6 @@
 import { DataTypes } from "sequelize";
 import sequelize from "../util/db.js";
+import User from "./user.js";
 
 const Notification = sequelize.define("notification", {
   id: {
@@ -20,18 +21,21 @@ const Notification = sequelize.define("notification", {
     allowNull: false,
     type: DataTypes.BOOLEAN,
     defaultValue: false,
-    field: "is_read"
+    field: "is_read",
   },
   status: {
     type: DataTypes.ENUM("success", "error", "message", "warning"),
     allowNull: false,
     defaultValue: "message",
   },
-  members: {
-    type: DataTypes.JSON,
+  owner: {
+    type: DataTypes.INTEGER,
     allowNull: false,
-    defaultValue: []
-  }, 
+    references: {
+      model: User,
+      key: "id",
+    },
+  },
 });
 
 
