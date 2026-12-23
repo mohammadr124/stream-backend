@@ -26,10 +26,6 @@ const Meeting = sequelize.define("meeting", {
       key: "id",
     },
   },
-  date: {
-    type: DataTypes.DATE,
-    allowNull: false,
-  },
   hour: {
     type: DataTypes.DATE,
     allowNull: false,

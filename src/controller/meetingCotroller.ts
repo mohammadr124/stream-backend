@@ -6,12 +6,23 @@ import Notification from "../models/notification.js";
 import { io } from "../server.js";
 import { Sequelize } from "sequelize";
 
+type Meeting = {
+  id: number;
+  title: string;
+  description: string;
+  owner: number;
+  hour: Date | number | string;
+  members: number[];
+  status: "pending" | "started" | "ended";
+  createdAt: Date| number |string;
+  updatedAt: Date| number |string;
+};
+
 export const createMeeting = async (req: Request, res: Response) => {
   await connectTodb();
   try {
     const { title, description, hour } = req.body;
     const members: number[] = req.body.members;
-    const date: Date = req.body.date;
     const { userId, name, lastName } = res.locals;
 
     const ownerIndex = members.findIndex((user: number) => user === userId);
@@ -21,7 +32,7 @@ export const createMeeting = async (req: Request, res: Response) => {
     }
 
     const now = Date.now();
-    const userDate = new Date(date).getTime();
+    const userDate = new Date(hour).getTime();
 
     if (userDate < now) {
       return res.status(400).json({
@@ -35,7 +46,6 @@ export const createMeeting = async (req: Request, res: Response) => {
       title,
       description,
       owner: userId,
-      date,
       hour,
       members,
     });
@@ -47,6 +57,7 @@ export const createMeeting = async (req: Request, res: Response) => {
       text: "جلسه شما با موفقیت ثبت شد و دعوت‌نامه برای اعضای انتخاب‌شده ارسال گردید",
       status: "success",
       owner: userId,
+      isRead: true
     });
 
     await ownerNotif.save();
@@ -55,7 +66,7 @@ export const createMeeting = async (req: Request, res: Response) => {
       .to(`user:${userId}`)
       .emit("receive-notif", ownerNotif);
 
-    log("members notifs =>", members)
+    // log("members notifs =>", members)
 
     members.forEach((member) => {
       io.of("/meeting").to(`user:${member}`).emit("receive-meeting", meeting)
@@ -71,7 +82,7 @@ export const createMeeting = async (req: Request, res: Response) => {
         day: "numeric",
       },
     ).format(
-      new Date(date),
+      new Date(hour),
     )} در ساعت ${new Date(hour).getHours()}:${new Date(hour).getMinutes()} به جلسه دعوت شدید`;
 
     const notifTitle = "یک دعوت تازه برای شما!";
@@ -108,7 +119,7 @@ export const createMeeting = async (req: Request, res: Response) => {
 export const getMyMeetingFunc = async (req: Request, res: Response) => {
   await connectTodb();
   try {
-    const { id } = req.query;
+    const { id, timing } = req.query;
     const { userId } = res.locals;
 
     if (!id) {
@@ -130,7 +141,7 @@ export const getMyMeetingFunc = async (req: Request, res: Response) => {
     const dataCount = 30;
     const skip = (+id - 1) * dataCount;
 
-    const myMeetings = await Meeting.findAll({
+    const data = await Meeting.findAll({
       where: Sequelize.where(
         Sequelize.fn(
           "JSON_CONTAINS",
@@ -144,7 +155,28 @@ export const getMyMeetingFunc = async (req: Request, res: Response) => {
       order: [["hour", "ASC"]],
     });
 
-    res.json(myMeetings);
+    const myMeetings = data.map(item => item.toJSON()) as Meeting[]
+  
+    let finalData
+
+    switch (timing) {
+      case "past":
+        finalData = myMeetings.filter((item) => {
+          item.hour = new Date(item.hour).getTime();
+          return item.hour < Date.now()
+        });
+        break;
+      case "now":
+        finalData = myMeetings.filter((item) => {
+          item.hour = new Date(item.hour).getTime();
+          return item.hour >= Date.now()
+        });
+        break;
+      default:
+        finalData= myMeetings
+    }
+
+    res.json(finalData);
   } catch (err) {
     log("error in get my meeting ===>", err);
     return res.status(500).json({

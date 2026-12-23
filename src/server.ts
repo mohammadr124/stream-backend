@@ -12,6 +12,7 @@ import meetingRouter from "./router/meeting.js";
 import { initSocket } from "./socket/index.js";
 import { createNotifSocket } from "./socket/notif.js";
 import { creatMeetingSocket } from "./socket/meeting.js";
+// import { connectTodb } from "./util/db.js";
 
 const app = express();
 app.use(helmet())

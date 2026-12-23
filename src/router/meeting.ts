@@ -3,6 +3,8 @@ import { islogin } from "../middleware/userMiddleware.js";
 import { body } from "express-validator";
 import { isValidBody } from "../util/func.js";
 import { createMeeting, getMyMeetingFunc } from "../controller/meetingCotroller.js";
+import { hasAccessForCreateMeeting } from "../middleware/meetingMiddleware.js";
+// import {  } from "../middleware/meetingMiddleware.js";
 
 const meetingRouter = Router();
 
@@ -19,11 +21,6 @@ meetingRouter.post(
     .withMessage("توضیحات جلسه برای ثبت یک جلسه الزامی است")
     .bail()
     .stripLow(true),
-  body("date")
-    .notEmpty()
-    .withMessage("تاریخ جلسه برای ثبت جلسه الزامی است")
-    .isISO8601({ strict: true })
-    .withMessage("تاریخ ارسال شده معتبر نیست"),
   body("hour")
     .notEmpty()
     .withMessage("ساعت جلسه برای ثبت جلسه الزامی است")
@@ -34,6 +31,7 @@ meetingRouter.post(
     .withMessage("جلسه حداقل باید از 2 کاربر و حداکثر 5 کاربر تشکیل شود"),
   isValidBody,
   islogin,
+  hasAccessForCreateMeeting,
   createMeeting,
 );
 
