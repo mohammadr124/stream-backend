@@ -172,6 +172,7 @@ export const getMeFunc = async (req: Request, res: Response) => {
         "email",
         "avatar",
         "baner",
+        "createdAt"
       ],
     });
 
