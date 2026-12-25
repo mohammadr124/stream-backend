@@ -7,7 +7,7 @@ const sequelize = new Sequelize({
   port: 4000,
   username: "4UsmAgLMSu7bhrD.root",
   password: "Q7xF1XaouPcBePBD",
-  database: "sys",
+  database: "vista",
   dialect: "mysql",
   dialectOptions: {
     ssl: {
