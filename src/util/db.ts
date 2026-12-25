@@ -3,7 +3,7 @@ import { Sequelize } from "sequelize";
 let isConnected = false;
 
 const sequelize = new Sequelize({
-  host: process.env.TIDB_HOST || "127.0.0.1",
+  host: "gateway01.ap-northeast-1.prod.aws.tidbcloud.com",
   port: 4000,
   username: process.env.TIDB_USER || "",
   password: process.env.TIDB_PASSWORD || "",
