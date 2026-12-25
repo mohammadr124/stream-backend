@@ -10,13 +10,10 @@ const sequelize = new Sequelize({
   database: process.env.TIDB_DATABASE || "",
   dialect: "mysql",
   dialectOptions: {
-    ssl:
-      process.env.TIDB_ENABLE_SSL === "true"
-        ? {
-            minVersion: "TLSv1.2",
-            rejectUnauthorized: true,
-          }
-        : undefined,
+    ssl: {
+      minVersion: "TLSv1.2",
+      rejectUnauthorized: true,
+    },
   },
 
   logging: false,
