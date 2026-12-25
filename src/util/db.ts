@@ -5,9 +5,9 @@ let isConnected = false;
 const sequelize = new Sequelize({
   host: "gateway01.ap-northeast-1.prod.aws.tidbcloud.com",
   port: 4000,
-  username: process.env.TIDB_USER || "",
-  password: process.env.TIDB_PASSWORD || "",
-  database: process.env.TIDB_DATABASE || "",
+  username: "4UsmAgLMSu7bhrD.root",
+  password: "Q7xF1XaouPcBePBD",
+  database: "sys",
   dialect: "mysql",
   dialectOptions: {
     ssl: {
