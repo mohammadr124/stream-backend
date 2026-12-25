@@ -3,19 +3,30 @@ import { Sequelize } from "sequelize";
 let isConnected = false;
 
 const sequelize = new Sequelize({
-  host: "localhost",
-  username: "root",
-  password: "",
-  database: "meetly",
+  host: process.env.TIDB_HOST || "127.0.0.1",
+  port: 4000,
+  username: process.env.TIDB_USER || "",
+  password: process.env.TIDB_PASSWORD || "",
+  database: process.env.TIDB_DATABASE || "",
   dialect: "mysql",
-  logging: false
+  dialectOptions: {
+    ssl:
+      process.env.TIDB_ENABLE_SSL === "true"
+        ? {
+            minVersion: "TLSv1.2",
+            rejectUnauthorized: true,
+          }
+        : undefined,
+  },
+
+  logging: false,
 });
 
 export const connectTodb = async () => {
-  if (isConnected) return
+  if (isConnected) return;
   try {
     await sequelize.authenticate();
-    await sequelize.sync({alter: true})
+    await sequelize.sync({ alter: true });
     log("connect to db was successfuly");
     isConnected = true;
   } catch (err) {
