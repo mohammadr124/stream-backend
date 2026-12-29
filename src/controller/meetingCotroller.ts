@@ -5,6 +5,8 @@ import Meeting from "../models/meeting.js";
 import Notification from "../models/notification.js";
 import { io } from "../server.js";
 import { Sequelize, Op } from "sequelize";
+import Room from "../models/room.js";
+import { randomUUID } from "crypto";
 
 type Meeting = {
   id: number;
@@ -50,8 +52,6 @@ export const createMeeting = async (req: Request, res: Response) => {
       members,
     });
 
-    await meeting.save();
-
     const ownerNotif = await Notification.create({
       title: "جلسه با موفقیت ایجاد شد",
       text: "جلسه شما با موفقیت ثبت شد و دعوت‌نامه برای اعضای انتخاب‌شده ارسال گردید",
@@ -59,8 +59,6 @@ export const createMeeting = async (req: Request, res: Response) => {
       owner: userId,
       isRead: true,
     });
-
-    await ownerNotif.save();
 
     io.of("/notification")
       .to(`user:${userId}`)
@@ -236,6 +234,95 @@ export const getMeetingsByDay = async (req: Request, res: Response) => {
       success: false,
       title: "خطای سرور ",
       messages: "سرور با مشکل روبه رو شده مدتی بعد تلاش نمایید",
+    });
+  }
+};
+
+export const startMeetingFunc = async (req: Request, res: Response) => {
+  await connectTodb();
+  try {
+    const { meeting, userId } = res.locals;
+    let roomId 
+
+    // log(`result =====>`,meeting.owner === userId)
+
+    if (meeting.owner === userId) {
+      if (meeting.status !== "pending") {
+        return res.status(403).json({
+          success: false,
+          title: "عدم دسترسی به این بخش",
+          messages: "کاربر گرامی شما از قبل جلسه را شروع کرده اید",
+        });
+      }
+
+      
+      meeting.status = "started";
+      await meeting.save();
+      
+      const now = new Date();
+      roomId = randomUUID();
+
+      await Room.create({
+        roomId: roomId,
+        owner: userId,
+        members: meeting.members,
+        startedAt: now,
+        endedAt: null,
+        joinedMembers: [],
+        meeting: meeting.id,
+      });
+
+      await Promise.all(
+        meeting.members.map(async (member: number) => {
+          const notif = await Notification.create({
+            title: `جلسه ${meeting.title} شروع شد`,
+            text: "جلسه شما آغاز شده. برای پیوستن به جلسه و ارتباط با سایر اعضا همین الان وارد شوید",
+            owner: member,
+          });
+
+          io.of("/notification")
+            .to(`user:${member}`)
+            .emit("receive-notif", notif);
+        }),
+      );
+
+    } else {
+      if (meeting.status === "pending") {
+        return res.status(403).json({
+          success: false,
+          title: "شما اجازه دسترسی به این بخش را ندارید",
+          messages:
+            "کاربر گرامی شما به دلیل شروع نشدن جلسه توانایی عضو شدن در آن را ندارید",
+        });
+      }
+
+      const room = (await Room.findOne({
+        where: {
+          meeting: meeting.id,
+        },
+      })) as any;
+
+      if (!room) {
+        return res.status(404).json({
+          success: false,
+          title: "ورودی نامعتبر",
+          messages:
+            "کاربر گرامی شما به دلیل شروع نشدن جلسه توانایی عضو شدن در آن را ندارید",
+        });
+      }
+
+      roomId = room.roomId
+
+      //  res.json({ roomId: room.roomId });
+    }
+
+    return res.json({roomId})
+  } catch (err) {
+    log("error in start meeting api ====>", err);
+    return res.status(500).json({
+      success: false,
+      title: "خطای سرور ",
+      messages: "سرور به مشکل خورده مدتی بعد تلاش نمایید",
     });
   }
 };

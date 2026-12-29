@@ -1,11 +1,7 @@
 import { log } from "node:console";
-import { parseCookie } from "cookie";
 import { io } from "../server.js";
-import { verifyTokenFunc } from "../util/token.js";
 import { connectTodb } from "../util/db.js";
-import User from "../models/user.js";
 import Notification from "../models/notification.js";
-import { Sequelize } from "sequelize";
 import { socketMiddleware } from "./index.js";
 
 type Notif =  { 

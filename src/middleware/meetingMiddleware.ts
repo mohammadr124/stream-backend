@@ -12,8 +12,8 @@ type Meeting = {
   hour: Date | number | string;
   members: number[];
   status: "pending" | "started" | "ended";
-  createdAt: Date| number;
-  updatedAt: Date| number;
+  createdAt: Date | number;
+  updatedAt: Date | number;
 };
 
 export const hasAccessForCreateMeeting = async (
@@ -47,7 +47,7 @@ export const hasAccessForCreateMeeting = async (
       order: [["hour", "ASC"]],
     });
 
-    if (data.length > 5) {
+    if (data.length >= 5) {
       return res.status(400).json({
         success: false,
         title: "محدودیت ایجاد جلسه",
@@ -62,7 +62,6 @@ export const hasAccessForCreateMeeting = async (
       return item.hour;
     });
 
-
     hours.push(new Date(hour).getTime());
 
     const sortedHours = hours.sort((a, b) => a - b);
@@ -75,12 +74,8 @@ export const hasAccessForCreateMeeting = async (
     const nextItem = sortedHours[hourIndex + 1];
     const item = sortedHours[hourIndex];
     if (!item) return;
-    
+
     if (prevItem) {
-      log(
-        " prev result  ========> ",
-        hourIndex - prevItem < 1000 * 60 * 60 * 2,
-      );
       if (item - prevItem < 1000 * 60 * 60 * 2) {
         return res.status(400).json({
           success: false,
@@ -108,6 +103,85 @@ export const hasAccessForCreateMeeting = async (
       title: "خطای سرور",
       messages:
         "در پردازش درخواست مشکلی پیش آمد. لطفاً بعداً دوباره تلاش کنید.",
+    });
+  }
+};
+
+export const hasAccessStartMeeting = async (
+  req: Request,
+  res: Response,
+  next: NextFunction,
+) => {
+  await connectTodb();
+  try {
+    const { meetingId } = req.body;
+    const { userId } = res.locals;
+
+    const meeting = await Meeting.findOne({
+      where: {
+        id: meetingId,
+      },
+    });
+
+    if (!meeting) {
+      return res.status(404).json({
+        success: false,
+        title: "جلسه با این اطلاعات یافت نشد",
+        messages: "کاربر گرامی جلسه ی با این شناسه یافت نشد",
+      });
+    }
+
+    const formatMeeting = meeting?.toJSON() as Meeting;
+    const now = Date.now();
+    const hour = new Date(formatMeeting.hour).getTime();
+
+    if (!formatMeeting.members.includes(userId)) {
+      return res.status(403).json({
+        success: false,
+        title: "شما اجازه دسترسی به این بخش را ندارید",
+        messages:
+          "شما به دلیل عضو نبودن در این جلسه توانایی حضور در آن را ندارید",
+      });
+    }
+
+    const longFormatNow = new Date(now);
+    const longFormatHour = new Date(hour);
+
+    const isValidTime =
+      longFormatHour.getFullYear() === longFormatNow.getFullYear() &&
+      longFormatHour.getMonth() === longFormatNow.getMonth() &&
+      longFormatHour.getDate() === longFormatNow.getDate() &&
+      (longFormatHour.getHours() < longFormatNow.getHours() ||
+        (longFormatHour.getHours() === longFormatNow.getHours() &&
+          longFormatHour.getMinutes() <= longFormatNow.getMinutes()));
+
+    log(isValidTime);
+
+    if (!isValidTime) {
+      return res.status(403).json({
+        success: false,
+        title: "زمان برگزاری جلسه فرا نرسیده است",
+        messages:
+          "این جلسه مربوط به امروز نیست و امکان ورود به آن در حال حاضر وجود ندارد.",
+      });
+    }
+
+    if (formatMeeting.status === "ended") {
+      return res.status(403).json({
+        success: false,
+        title: "درخواست نامعتبر",
+        messages: "جلسه به پایان رسیده، توانایی عضویت در جلسه را ندارید",
+      });
+    }
+
+    res.locals.meeting = meeting;
+    next();
+  } catch (err) {
+    log("error in start meeting middle ware ====>", err);
+    return res.status(500).json({
+      success: false,
+      title: "خطای سرور ",
+      messages: "سرور به مشکل خورده مدتی بعد تلاش نمایید",
     });
   }
 };

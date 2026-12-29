@@ -2,8 +2,13 @@ import { Router } from "express";
 import { islogin } from "../middleware/userMiddleware.js";
 import { body } from "express-validator";
 import { isValidBody } from "../util/func.js";
-import { createMeeting, getMeetingsByDay, getMyMeetingFunc } from "../controller/meetingCotroller.js";
-import { hasAccessForCreateMeeting } from "../middleware/meetingMiddleware.js";
+import {
+  createMeeting,
+  getMeetingsByDay,
+  getMyMeetingFunc,
+  startMeetingFunc,
+} from "../controller/meetingCotroller.js";
+import { hasAccessForCreateMeeting, hasAccessStartMeeting } from "../middleware/meetingMiddleware.js";
 // import {  } from "../middleware/meetingMiddleware.js";
 
 const meetingRouter = Router();
@@ -37,5 +42,18 @@ meetingRouter.post(
 
 meetingRouter.get("/get-my-meeting", islogin, getMyMeetingFunc);
 meetingRouter.get("/day", islogin, getMeetingsByDay);
+meetingRouter.post(
+  "/start-meeting",
+  body("meetingId")
+    .notEmpty()
+    .withMessage("شناسه جلسه شما نباید خالی باشد")
+    .bail()
+    .isNumeric()
+    .withMessage("شناسه شما بایستی عدد باشد"),
+  isValidBody,
+  islogin,
+  hasAccessStartMeeting,
+  startMeetingFunc
+);
 
 export default meetingRouter;
