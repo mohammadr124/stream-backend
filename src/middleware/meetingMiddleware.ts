@@ -55,6 +55,14 @@ export const hasAccessForCreateMeeting = async (
       });
     }
 
+    if(new Date(hour).getTime() < Date.now()) {
+      return res.status(400).json({
+        success: false,
+        title: "تاریخ نا معتبر ",
+        messages: "زمان انتخاب‌شده نمی‌تواند در گذشته باشد. لطفاً زمان معتبری در آینده انتخاب کنید",
+      });
+    }
+
     const meetings = data.map((item) => item.toJSON()) as Meeting[];
 
     const hours: number[] = meetings.map((item) => {
